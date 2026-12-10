@@ -637,7 +637,7 @@ async function submitExpense() {
     document.getElementById('exp-item').value = '';
     resetNumpad();
     const aiBox = document.getElementById('ai-box');
-    aiBox.style.display = 'none';
+    if (aiBox) aiBox.style.display = 'none';
     toast('経費を記録しました ✓');
   } catch(e) {
     toast('通信エラー。再試行してください', 'err');
