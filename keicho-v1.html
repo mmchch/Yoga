@@ -896,7 +896,11 @@ const ADDED_RULES_V4 = [
   { kw: 'ツチノカ',       category: '消耗品費', item: '生花・種苗' },
   { kw: '土の香',         category: '消耗品費', item: '生花・種苗' },
 ];
-DEFAULT_CC_RULES.push(...ADDED_RULES_V4);
+const ADDED_RULES_V6 = [
+  { kw: 'ドラッグストアモリ', category: '消耗品費', item: '衛生用品' },
+  { kw: 'イトアグリ',       category: '消耗品費', item: '生花・種苗' },
+];
+DEFAULT_CC_RULES.push(...ADDED_RULES_V4, ...ADDED_RULES_V6);
 const RULES_KEY = 'keicho_cc_rules';
 
 function loadCCRules() {
@@ -921,6 +925,11 @@ function loadCCRules() {
         rules.forEach(r => { if (r.kw === 'ETCカード売上' && r.item === 'ETC') r.item = '高速代'; });
         localStorage.setItem(RULES_KEY, JSON.stringify(rules));
         localStorage.setItem(RULES_KEY + '_v', '5');
+      }
+      if (localStorage.getItem(RULES_KEY + '_v') === '5') {
+        ADDED_RULES_V6.forEach(nr => { if (!rules.some(r => r.kw === nr.kw)) rules.push({ ...nr }); });
+        localStorage.setItem(RULES_KEY, JSON.stringify(rules));
+        localStorage.setItem(RULES_KEY + '_v', '6');
       }
       return rules;
     }
