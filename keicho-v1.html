@@ -359,6 +359,17 @@ body { font-family: -apple-system, 'Hiragino Sans', sans-serif; background: var(
         <div class="rz-sub">Saison / 楽天 / AEON</div>
       </button>
       <div id="cc-list" style="display:none;margin-top:0.875rem"></div>
+      <details id="cc-rules-box" style="margin-top:0.875rem;border-top:1px solid rgba(0,0,0,0.08);padding-top:0.75rem">
+        <summary style="font-size:13px;color:var(--muted);cursor:pointer">⚙️ 自動仕訳ルール（毎月の固定費など）</summary>
+        <p style="font-size:12px;color:var(--hint);line-height:1.6;margin:0.5rem 0">明細の店名にキーワードが含まれていれば、科目・品目が自動で選ばれます。全角・半角の違いは気にしなくて大丈夫です。</p>
+        <div id="cc-rules-list"></div>
+        <div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:0.5rem;align-items:center">
+          <input id="rule-kw" placeholder="店名キーワード" style="height:34px;flex:1;min-width:130px;padding:0 8px;border:1px solid rgba(0,0,0,0.15);border-radius:var(--rad-sm);font-family:inherit;font-size:13px">
+          <select class="cc-select" id="rule-cat" onchange="updateRuleItemOpts()"></select>
+          <select class="cc-select" id="rule-item"></select>
+          <button onclick="addCCRule()" style="height:34px;padding:0 12px;background:var(--sage);color:white;border:none;border-radius:var(--rad-sm);font-size:12px;cursor:pointer;font-family:inherit">追加</button>
+        </div>
+      </details>
     </div>
 
     <div class="card">
@@ -431,6 +442,7 @@ window.addEventListener('DOMContentLoaded', () => {
   updateItemTags('消耗品費');
   // クレカCSVのイベントリスナー
   document.getElementById('cc-csv-in').addEventListener('change', function() { loadCCCSV(this); });
+  renderCCRules();
   // AmazonCSVのイベントリスナー
   const amazonIn = document.getElementById('amazon-csv-in');
   if (amazonIn) amazonIn.addEventListener('change', function() { importAmazonCSV(this); });
@@ -857,6 +869,82 @@ function resetNumpad() {
 // ─── クレカ明細CSV取り込み ───────────────────────────────────
 let ccItems = [];
 
+// ─── 自動仕訳ルール ──────────────────────────────────────────
+const DEFAULT_CC_RULES = [
+  { kw: '楽天モバイル',      category: '通信費',     item: 'インターネット' },
+  { kw: '日本通信',          category: '通信費',     item: '携帯電話' },
+  { kw: 'APPLE COM BILL',    category: '通信費',     item: 'クラウドストレージ' },
+  { kw: 'NHKオンデマンド',   category: '研修費',     item: 'サブスク' },
+  { kw: 'オクトパスエナジー', category: '水道光熱費', item: '電気代' },
+  { kw: 'Suica',             category: '旅費交通費', item: 'ICチャージ' },
+  { kw: 'ETCカード売上',     category: '旅費交通費', item: 'ETC' },
+  { kw: 'ENEOS',             category: '車両費',     item: 'ガソリン代' },
+  { kw: 'AMAZON DOWNLOADS',  category: '図書費',     item: '電子書籍（Kindle）' },
+];
+const RULES_KEY = 'keicho_cc_rules';
+
+function loadCCRules() {
+  try {
+    const saved = localStorage.getItem(RULES_KEY);
+    if (saved) return JSON.parse(saved);
+  } catch(e) {}
+  return DEFAULT_CC_RULES.slice();
+}
+function saveCCRules(rules) {
+  try { localStorage.setItem(RULES_KEY, JSON.stringify(rules)); } catch(e) {}
+}
+// 全角半角・カナの違い・空白・記号ゆれを吸収して比較
+function normMatch(s) {
+  return String(s || '').normalize('NFKC').toUpperCase()
+    .replace(/[\s　・･\-－ー]/g, '');
+}
+function matchCCRule(name) {
+  const n = normMatch(name);
+  return loadCCRules().find(r => r.kw && n.includes(normMatch(r.kw))) || null;
+}
+function escHtml(s) {
+  return String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+}
+function renderCCRules() {
+  const box = document.getElementById('cc-rules-list');
+  if (!box) return;
+  const rules = loadCCRules();
+  box.innerHTML = rules.length ? rules.map((r, i) => `
+    <div style="display:flex;align-items:center;gap:8px;font-size:13px;padding:5px 0;border-bottom:1px dashed rgba(0,0,0,0.07)">
+      <span style="flex:1">${escHtml(r.kw)}</span>
+      <span style="color:var(--muted)">${escHtml(r.category)}／${escHtml(r.item || 'その他')}</span>
+      <button onclick="deleteCCRule(${i})" style="border:none;background:none;color:var(--hint);cursor:pointer;font-size:14px" title="削除">✕</button>
+    </div>`).join('') : '<div style="font-size:12px;color:var(--hint)">ルールはまだありません</div>';
+  const catSel = document.getElementById('rule-cat');
+  if (catSel && !catSel.options.length) {
+    catSel.innerHTML = Object.keys(ITEMS_BY_CAT).map(c => `<option value="${c}">${c}</option>`).join('');
+    updateRuleItemOpts();
+  }
+}
+function updateRuleItemOpts() {
+  const cat = document.getElementById('rule-cat').value;
+  document.getElementById('rule-item').innerHTML =
+    (ITEMS_BY_CAT[cat] || ['その他']).map(it => `<option value="${it}">${it}</option>`).join('');
+}
+function addCCRule() {
+  const kw = document.getElementById('rule-kw').value.trim();
+  if (!kw) { toast('キーワードを入力してください', 'err'); return; }
+  const category = document.getElementById('rule-cat').value;
+  const itemVal = document.getElementById('rule-item').value;
+  const rules = loadCCRules();
+  rules.push({ kw, category, item: itemVal === 'その他' ? '' : itemVal });
+  saveCCRules(rules);
+  document.getElementById('rule-kw').value = '';
+  renderCCRules();
+  toast('ルールを追加しました ✓');
+}
+function deleteCCRule(i) {
+  const rules = loadCCRules();
+  rules.splice(i, 1);
+  saveCCRules(rules);
+  renderCCRules();
+}
+
 function detectCardType(headers, firstRow) {
   const h = headers.join(',');
   if (h.includes('利用金額') && h.includes('手数料')) return 'rakuten';
@@ -948,6 +1036,14 @@ async function loadCCCSV(input) {
   for (let i = headerLine + 1; i < lines.length; i++) {
     const cols = parseCSVLine(lines[i]);
     if (cols.length < 3) continue;
+    // 日付なしの補足行（楽天のETC区間など）→ 直前の行の備考へ。外貨換算の説明行は無視
+    if (!(cols[dateIdx] || '').trim() && (cols[nameIdx] || '').trim() && ccItems.length) {
+      const extra = cols[nameIdx].replace(/\s+/g, ' ').trim();
+      if (!extra.includes('現地利用額') && !extra.includes('変換レート')) {
+        ccItems[ccItems.length - 1].memo = extra;
+      }
+      continue;
+    }
     let date = (cols[dateIdx] || '').trim();
     if (cardType === 'aeon') date = parseAEONDate(date);
     else date = date.replace(/\//g, '-');
@@ -957,7 +1053,11 @@ async function loadCCCSV(input) {
     if (!date || !name || amount <= 0) continue;
     // 分割払い明細などのヘッダー行をスキップ
     if (name.includes('ご利用先') || name.includes('利用店名')) continue;
-    ccItems.push({ date, name, amount, category: '' });
+    const rule = matchCCRule(name);
+    ccItems.push({ date, name, amount,
+      category: rule ? rule.category : '',
+      item: rule ? (rule.item || '') : '',
+      auto: !!rule });
   }
 
   if (ccItems.length === 0) { toast('データが見つかりませんでした', 'err'); resetCCZone(); input.value=''; return; }
@@ -986,14 +1086,17 @@ function renderCCList() {
 <option value="仕入高">仕入高</option>
 <option value="雑費">雑費</option>`;
 
+  const autoCount = ccItems.filter(it => it.auto && !it.recorded).length;
   div.innerHTML = `
     <div style="font-size:12px;color:var(--muted);margin-bottom:8px">${ccItems.length}件 — 科目を選んで1行ずつ記録できます</div>
+    ${autoCount ? `<button id="cc-bulk-btn" onclick="recordAllMatched()" style="width:100%;height:40px;margin-bottom:10px;background:var(--sage);color:white;border:none;border-radius:var(--rad-sm);font-size:13px;font-weight:500;cursor:pointer;font-family:inherit">⚡ ルール一致分をまとめて記録（${autoCount}件）</button>` : ''}
     <div id="cc-rows">
       ${ccItems.map((it, i) => `
         <div class="cc-item" id="cc-row-${i}" style="flex-wrap:wrap;gap:6px;padding:10px 0;">
           <div style="display:flex;align-items:center;gap:8px;width:100%;">
             <span class="cc-date">${it.date.slice(5)}</span>
-            <span class="cc-name" style="flex:none;max-width:300px;">${it.name}</span>
+            <span class="cc-name" style="flex:none;max-width:300px;">${escHtml(it.name)}${it.memo ? `<span style="color:var(--hint);font-size:11px"> （${escHtml(it.memo)}）</span>` : ''}</span>
+            ${it.auto ? '<span style="font-size:10px;color:white;background:var(--sage);border-radius:4px;padding:1px 5px">自動</span>' : ''}
             <span class="cc-amount" style="flex:none;">¥${it.amount.toLocaleString()}</span>
             <span id="cc-done-${i}" style="display:none;color:var(--sage);font-size:13px;font-weight:600;">✓ 記録済</span>
           </div>
@@ -1013,6 +1116,17 @@ function renderCCList() {
   `;
   updateCCProgress();
   div.style.display = 'block';
+  // ルールで決まった科目・品目を画面に反映
+  ccItems.forEach((it, i) => {
+    if (!it.category) return;
+    const catSel = document.querySelector(`#cc-controls-${i} select`);
+    if (!catSel) return;
+    const savedItem = it.item;
+    catSel.value = it.category;
+    setCCCat(i, catSel);
+    const itemSel = document.getElementById('cc-item-' + i);
+    if (itemSel) { itemSel.value = savedItem || 'その他'; setCCItem(i, itemSel); }
+  });
 }
 
 function setCCCat(i, el) {
@@ -1044,9 +1158,10 @@ function updateCCProgress() {
   if (el) el.textContent = done > 0 ? `${done} / ${total} 件記録済み` : '';
 }
 
-async function recordOneCCItem(i) {
+async function recordOneCCItem(i, quiet) {
   const it = ccItems[i];
-  if (!it.category) { toast('科目を選んでください', 'err'); return; }
+  if (it.recorded) return true;
+  if (!it.category) { toast('科目を選んでください', 'err'); return false; }
   
   const btn = document.getElementById('cc-rec-btn-' + i);
   btn.disabled = true;
@@ -1055,7 +1170,7 @@ async function recordOneCCItem(i) {
   try {
     await gasPost('addExpense', {
       date: it.date,
-      desc: it.name,
+      desc: it.memo ? `${it.name}（${it.memo}）` : it.name,
       amount: it.amount,
       category: it.category,
       item: it.item || '',
@@ -1072,11 +1187,34 @@ async function recordOneCCItem(i) {
     if (controls) controls.style.display = 'none';
     if (done) done.style.display = 'inline';
     updateCCProgress();
-    toast('記録しました ✓');
+    if (!quiet) toast('記録しました ✓');
+    return true;
   } catch(e) {
     btn.disabled = false;
     btn.textContent = '記録';
-    toast('通信エラー。再試行してください', 'err');
+    if (!quiet) toast('通信エラー。再試行してください', 'err');
+    return false;
+  }
+}
+
+async function recordAllMatched() {
+  const targets = ccItems.map((it, i) => i).filter(i => ccItems[i].auto && !ccItems[i].recorded && ccItems[i].category);
+  if (!targets.length) return;
+  const btn = document.getElementById('cc-bulk-btn');
+  btn.disabled = true;
+  let ok = 0;
+  for (const i of targets) {
+    btn.textContent = `記録中… ${ok + 1} / ${targets.length}`;
+    if (await recordOneCCItem(i, true)) ok++;
+  }
+  const fail = targets.length - ok;
+  if (fail) {
+    toast(`${ok}件記録、${fail}件失敗。失敗分は個別に記録してください`, 'err');
+    btn.disabled = false;
+    btn.textContent = `⚡ 残りを再試行（${fail}件）`;
+  } else {
+    toast(`${ok}件まとめて記録しました ✓`);
+    btn.style.display = 'none';
   }
 }
 
