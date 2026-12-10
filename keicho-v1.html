@@ -582,7 +582,7 @@ async function gasPost(action, data) {
     try { return JSON.parse(text); } catch { return { ok: true }; }
   } catch(e) {
     // ネットワークエラーでもGASが記録済みの場合があるので成功扱い
-    if (e.message && e.message.includes('Failed to fetch')) return { ok: true };
+    if (e instanceof TypeError || /Failed to fetch|Load failed|NetworkError/i.test(e.message||'')) return { ok: true };
     throw e;
   }
 }
