@@ -871,7 +871,7 @@ let ccItems = [];
 
 // ─── 自動仕訳ルール ──────────────────────────────────────────
 const DEFAULT_CC_RULES = [
-  { kw: '楽天モバイル',      category: '通信費',     item: 'インターネット' },
+  { kw: '楽天モバイル通信料', category: '通信費',     item: 'インターネット' },
   { kw: '日本通信',          category: '通信費',     item: '携帯電話' },
   { kw: 'APPLE COM BILL',    category: '通信費',     item: 'クラウドストレージ' },
   { kw: 'NHKオンデマンド',   category: '研修費',     item: 'サブスク' },
@@ -890,12 +890,13 @@ function loadCCRules() {
     const saved = localStorage.getItem(RULES_KEY);
     if (saved) {
       const rules = JSON.parse(saved);
-      if (localStorage.getItem(RULES_KEY + '_v') !== '2') {
+      if (localStorage.getItem(RULES_KEY + '_v') !== '3') {
+        rules.forEach(r => { if (r.kw === '楽天モバイル') r.kw = '楽天モバイル通信料'; });
         ['九州電力', 'キュウシュウデンリョク'].forEach(kw => {
           if (!rules.some(r => r.kw === kw)) rules.push({ kw, category: '水道光熱費', item: '電気代' });
         });
         localStorage.setItem(RULES_KEY, JSON.stringify(rules));
-        localStorage.setItem(RULES_KEY + '_v', '2');
+        localStorage.setItem(RULES_KEY + '_v', '3');
       }
       return rules;
     }
