@@ -1069,6 +1069,8 @@ async function loadCCCSV(input) {
 
   for (let i = headerLine + 1; i < lines.length; i++) {
     const cols = parseCSVLine(lines[i]);
+    // 「■ご利用キャンセルなど」以降は取り消し分なので取り込まない
+    if (cols.some(c => c.startsWith('■') && c.includes('キャンセル'))) break;
     if (cols.length < 3) continue;
     // 日付なしの補足行（楽天のETC区間など）→ 直前の行の備考へ。外貨換算の説明行は無視
     if (!(cols[dateIdx] || '').trim() && (cols[nameIdx] || '').trim() && ccItems.length) {
