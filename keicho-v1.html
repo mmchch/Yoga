@@ -904,7 +904,14 @@ const ADDED_RULES_V7 = [
   { kw: 'イオン',         category: '交際費', item: '情報交換打合せ飲食' },
   { kw: 'マックスバリュ', category: '交際費', item: '情報交換打合せ飲食' },
 ];
-DEFAULT_CC_RULES.push(...ADDED_RULES_V4, ...ADDED_RULES_V6, ...ADDED_RULES_V7);
+const ADDED_RULES_V8 = [
+  { kw: 'スターバックス', category: '交際費',   item: '情報交換打合せ飲食' },
+  { kw: 'カフェ',         category: '交際費',   item: '情報交換打合せ飲食' },
+  { kw: 'ジョイフル',     category: '交際費',   item: '情報交換打合せ飲食' },
+  { kw: 'アマンディ',     category: '交際費',   item: '情報交換打合せ飲食' },
+  { kw: 'サンキ',         category: '消耗品費', item: 'ヨガウェア' },
+];
+DEFAULT_CC_RULES.push(...ADDED_RULES_V4, ...ADDED_RULES_V6, ...ADDED_RULES_V7, ...ADDED_RULES_V8);
 const RULES_KEY = 'keicho_cc_rules';
 
 function loadCCRules() {
@@ -939,6 +946,11 @@ function loadCCRules() {
         ADDED_RULES_V7.forEach(nr => { if (!rules.some(r => r.kw === nr.kw)) rules.push({ ...nr }); });
         localStorage.setItem(RULES_KEY, JSON.stringify(rules));
         localStorage.setItem(RULES_KEY + '_v', '7');
+      }
+      if (localStorage.getItem(RULES_KEY + '_v') === '7') {
+        ADDED_RULES_V8.forEach(nr => { if (!rules.some(r => r.kw === nr.kw)) rules.push({ ...nr }); });
+        localStorage.setItem(RULES_KEY, JSON.stringify(rules));
+        localStorage.setItem(RULES_KEY + '_v', '8');
       }
       return rules;
     }
