@@ -876,6 +876,8 @@ const DEFAULT_CC_RULES = [
   { kw: 'APPLE COM BILL',    category: '通信費',     item: 'クラウドストレージ' },
   { kw: 'NHKオンデマンド',   category: '研修費',     item: 'サブスク' },
   { kw: 'オクトパスエナジー', category: '水道光熱費', item: '電気代' },
+  { kw: '九州電力',          category: '水道光熱費', item: '電気代' },
+  { kw: 'キュウシュウデンリョク', category: '水道光熱費', item: '電気代' },
   { kw: 'Suica',             category: '旅費交通費', item: 'ICチャージ' },
   { kw: 'ETCカード売上',     category: '旅費交通費', item: 'ETC' },
   { kw: 'ENEOS',             category: '車両費',     item: 'ガソリン代' },
@@ -886,7 +888,17 @@ const RULES_KEY = 'keicho_cc_rules';
 function loadCCRules() {
   try {
     const saved = localStorage.getItem(RULES_KEY);
-    if (saved) return JSON.parse(saved);
+    if (saved) {
+      const rules = JSON.parse(saved);
+      if (localStorage.getItem(RULES_KEY + '_v') !== '2') {
+        ['九州電力', 'キュウシュウデンリョク'].forEach(kw => {
+          if (!rules.some(r => r.kw === kw)) rules.push({ kw, category: '水道光熱費', item: '電気代' });
+        });
+        localStorage.setItem(RULES_KEY, JSON.stringify(rules));
+        localStorage.setItem(RULES_KEY + '_v', '2');
+      }
+      return rules;
+    }
   } catch(e) {}
   return DEFAULT_CC_RULES.slice();
 }
@@ -895,7 +907,9 @@ function saveCCRules(rules) {
 }
 // 全角半角・カナの違い・空白・記号ゆれを吸収して比較
 function normMatch(s) {
+  const small = { 'ァ':'ア','ィ':'イ','ゥ':'ウ','ェ':'エ','ォ':'オ','ャ':'ヤ','ュ':'ユ','ョ':'ヨ','ッ':'ツ','ヮ':'ワ' };
   return String(s || '').normalize('NFKC').toUpperCase()
+    .replace(/[ァィゥェォャュョッヮ]/g, c => small[c])
     .replace(/[\s　・･\-－ー]/g, '');
 }
 function matchCCRule(name) {
