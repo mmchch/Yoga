@@ -883,6 +883,20 @@ const DEFAULT_CC_RULES = [
   { kw: 'ENEOS',             category: '車両費',     item: 'ガソリン代' },
   { kw: 'AMAZON DOWNLOADS',  category: '図書費',     item: '電子書籍（Kindle）' },
 ];
+// 2026-12 追加分（保存済みルールにも自動で足す）
+const ADDED_RULES_V4 = [
+  { kw: 'ダイソー',       category: '消耗品費', item: '教室日用品' },
+  { kw: 'セリア',         category: '消耗品費', item: '教室日用品' },
+  { kw: 'ダイレックス',   category: '消耗品費', item: '教室日用品' },
+  { kw: 'セブンイレブン', category: '交際費',   item: '手土産' },
+  { kw: 'ローソン',       category: '交際費',   item: '手土産' },
+  { kw: 'ファミリーマート', category: '交際費', item: '手土産' },
+  { kw: 'ミニストップ',   category: '交際費',   item: '手土産' },
+  { kw: 'ニューデイズ',   category: '交際費',   item: '手土産' },
+  { kw: 'ツチノカ',       category: '消耗品費', item: '生花・種苗' },
+  { kw: '土の香',         category: '消耗品費', item: '生花・種苗' },
+];
+DEFAULT_CC_RULES.push(...ADDED_RULES_V4);
 const RULES_KEY = 'keicho_cc_rules';
 
 function loadCCRules() {
@@ -897,6 +911,11 @@ function loadCCRules() {
         });
         localStorage.setItem(RULES_KEY, JSON.stringify(rules));
         localStorage.setItem(RULES_KEY + '_v', '3');
+      }
+      if (localStorage.getItem(RULES_KEY + '_v') === '3') {
+        ADDED_RULES_V4.forEach(nr => { if (!rules.some(r => r.kw === nr.kw)) rules.push({ ...nr }); });
+        localStorage.setItem(RULES_KEY, JSON.stringify(rules));
+        localStorage.setItem(RULES_KEY + '_v', '4');
       }
       return rules;
     }
