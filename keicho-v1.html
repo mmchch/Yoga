@@ -879,7 +879,7 @@ const DEFAULT_CC_RULES = [
   { kw: '九州電力',          category: '水道光熱費', item: '電気代' },
   { kw: 'キュウシュウデンリョク', category: '水道光熱費', item: '電気代' },
   { kw: 'Suica',             category: '旅費交通費', item: 'ICチャージ' },
-  { kw: 'ETCカード売上',     category: '旅費交通費', item: 'ETC' },
+  { kw: 'ETCカード売上',     category: '旅費交通費', item: '高速代' },
   { kw: 'ENEOS',             category: '車両費',     item: 'ガソリン代' },
   { kw: 'AMAZON DOWNLOADS',  category: '図書費',     item: '電子書籍（Kindle）' },
 ];
@@ -916,6 +916,11 @@ function loadCCRules() {
         ADDED_RULES_V4.forEach(nr => { if (!rules.some(r => r.kw === nr.kw)) rules.push({ ...nr }); });
         localStorage.setItem(RULES_KEY, JSON.stringify(rules));
         localStorage.setItem(RULES_KEY + '_v', '4');
+      }
+      if (localStorage.getItem(RULES_KEY + '_v') === '4') {
+        rules.forEach(r => { if (r.kw === 'ETCカード売上' && r.item === 'ETC') r.item = '高速代'; });
+        localStorage.setItem(RULES_KEY, JSON.stringify(rules));
+        localStorage.setItem(RULES_KEY + '_v', '5');
       }
       return rules;
     }
